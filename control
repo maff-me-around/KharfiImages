@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Display Properties</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#008080; font-family:'Courier New',monospace; font-size:12px; color:#000; padding:10px; min-height:100vh; }
+.w95 {
+  background:#c0c0c0; max-width:520px; margin:0 auto;
+  border-top:2px solid #fff; border-left:2px solid #fff;
+  border-right:2px solid #404040; border-bottom:2px solid #404040;
+  box-shadow:2px 2px 0 #000;
+}
+.bar { background:linear-gradient(90deg,#000080,#1084d0); color:#fff; padding:3px 6px; font-weight:bold; font-size:12px; }
+.body { padding:10px 12px; display:flex; flex-direction:column; gap:10px; }
+fieldset { border:1px solid #808080; border-right-color:#fff; border-bottom-color:#fff; padding:8px 10px 10px; }
+legend { padding:0 4px; }
+.row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px; }
+.row label.l { min-width:110px; }
+input[type=number], select {
+  width:70px; padding:2px 4px; background:#fff; font-family:inherit; font-size:12px; outline:none;
+  border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff;
+}
+select { width:auto; }
+input[type=range] { flex:1; min-width:120px; accent-color:#000080; }
+.btn {
+  padding:3px 12px; background:#c0c0c0; cursor:pointer; font-family:inherit; font-size:12px;
+  border:none; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040;
+}
+.btn:active { border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; }
+.btn.on { background:#000080; color:#fff; }
+.status { border-top:1px solid #808080; padding:3px 8px; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="w95">
+  <div class="bar">⚙ Display Properties — WALL</div>
+  <div class="body">
+
+    <fieldset><legend>Foto</legend>
+      <div class="row">
+        <label class="l">Dimensione</label>
+        <input type="range" id="size" min="20" max="400">
+        <input type="number" id="size-n" min="20" max="400"> %
+      </div>
+      <div class="row">
+        <label class="l">Durata</label>
+        <input type="number" id="life" min="3" max="600"> sec
+      </div>
+      <div class="row">
+        <label class="l">Movimento</label>
+        <button class="btn" id="float">▶ Float</button>
+      </div>
+      <div class="row">
+        <label class="l">Cappello</label>
+        <button class="btn" id="hat">🎅 Cappello</button>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Canvas</legend>
+      <div class="row">
+        <label class="l">Larghezza</label><input type="number" id="cw" placeholder="auto"> px
+        <label>Altezza</label><input type="number" id="ch" placeholder="auto"> px
+      </div>
+      <div class="row" style="font-size:11px;color:#444;">Vuoto = tutta la finestra</div>
+    </fieldset>
+
+    <fieldset><legend>QR Code</legend>
+      <div class="row">
+        <label class="l">Mostra</label>
+        <button class="btn" id="qr">QR</button>
+        <select id="qrPos">
+          <option value="bl">In basso a sinistra</option>
+          <option value="br">In basso a destra</option>
+          <option value="tl">In alto a sinistra</option>
+          <option value="tr">In alto a destra</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="l">Dimensione</label>
+        <input type="range" id="qrSize" min="60" max="800">
+        <span id="qrSize-l" style="min-width:36px;"></span>
+      </div>
+    </fieldset>
+
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="reset">Ripristina predefiniti</button>
+    </div>
+  </div>
+  <div class="status" id="status">Connessione…</div>
+</div>
+
+<script>
+var FIREBASE_URL = 'https://kharfiimages-default-rtdb.europe-west1.firebasedatabase.app';
+var DEFAULTS = { size:150, cw:0, ch:0, life:22, float:true, hat:true, qr:false, qrSize:120, qrPos:'bl' };
+var S = Object.assign({}, DEFAULTS);
+var $ = function(id){ return document.getElementById(id); };
+
+function render() {
+  $('size').value = $('size-n').value = S.size;
+  $('life').value = S.life;
+  $('cw').value = S.cw || ''; $('ch').value = S.ch || '';
+  $('float').classList.toggle('on', S.float); $('float').textContent = S.float ? '▶ Float' : '▐▐ Fermo';
+  $('hat').classList.toggle('on', S.hat);     $('hat').textContent = S.hat ? '🎅 Cappello' : '🎅 Off';
+  $('qr').classList.toggle('on', S.qr);       $('qr').textContent = S.qr ? 'QR visibile' : 'QR nascosto';
+  $('qrPos').value = S.qrPos;
+  $('qrSize').value = S.qrSize; $('qrSize-l').textContent = S.qrSize;
+}
+
+var saveTimer;
+function save() {
+  render();
+  clearTimeout(saveTimer);
+  $('status').textContent = 'Salvataggio…';
+  saveTimer = setTimeout(function(){
+    fetch(FIREBASE_URL + '/settings.json', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(S) })
+      .then(function(r){ $('status').textContent = r.ok ? 'Applicato ✓' : 'Errore ' + r.status; })
+      .catch(function(){ $('status').textContent = 'Errore di rete'; });
+  }, 150);
+}
+function num(v, min, max, def) { v = parseInt(v); if (isNaN(v)) return def; return Math.min(max, Math.max(min, v)); }
+
+$('size').addEventListener('input',   function(){ S.size = num(this.value, 20, 400, 150); save(); });
+$('size-n').addEventListener('change',function(){ S.size = num(this.value, 20, 400, 150); save(); });
+$('life').addEventListener('change',  function(){ S.life = num(this.value, 3, 600, 22); save(); });
+$('cw').addEventListener('change',    function(){ S.cw = num(this.value, 0, 10000, 0); save(); });
+$('ch').addEventListener('change',    function(){ S.ch = num(this.value, 0, 10000, 0); save(); });
+$('float').addEventListener('click',  function(){ S.float = !S.float; save(); });
+$('hat').addEventListener('click',    function(){ S.hat = !S.hat; save(); });
+$('qr').addEventListener('click',     function(){ S.qr = !S.qr; save(); });
+$('qrPos').addEventListener('change', function(){ S.qrPos = this.value; save(); });
+$('qrSize').addEventListener('input', function(){ S.qrSize = num(this.value, 60, 800, 120); save(); });
+$('reset').addEventListener('click',  function(){ S = Object.assign({}, DEFAULTS); save(); });
+
+fetch(FIREBASE_URL + '/settings.json')
+  .then(function(r){ return r.ok ? r.json() : null; })
+  .then(function(d){ S = Object.assign({}, DEFAULTS, d || {}); render(); $('status').textContent = 'Pronto — le modifiche arrivano al wall in ~1 secondo'; })
+  .catch(function(){ render(); $('status').textContent = 'Firebase non raggiungibile'; });
+render();
+</script>
+</body>
+</html>
