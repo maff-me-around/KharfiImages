@@ -463,14 +463,27 @@ document.getElementById('send-btn').addEventListener('click', function() {
     body: JSON.stringify({ dataUrl: lastDataUrl, ts: Date.now() })
   })
   .then(function(res) {
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    showScreen('screen-success');
+    if (res.ok) { showScreen('screen-success'); return; }
+    // Firebase risponde con {"error": "..."}: lo mostriamo per capire il problema
+    return res.text().then(function(txt) {
+      var msg = txt;
+      try { msg = JSON.parse(txt).error || txt; } catch (e) {}
+      var e = new Error('HTTP ' + res.status + ' — ' + msg);
+      e.server = true;
+      throw e;
+    });
   })
-  .catch(function() {
+  .catch(function(err) {
     btn.disabled = false;
     btn.textContent = '📤 Invia foto';
-    setStatus('preview-status', 'Errore — riprova');
-    alert('Errore invio. Controlla la connessione.');
+    var kb = Math.round(lastDataUrl.length * 0.75 / 1024);
+    if (err && err.server) {
+      setStatus('preview-status', 'Rifiutata · ' + kb + ' KB');
+      alert('Il server ha rifiutato la foto:\n' + err.message + '\n\nDimensione: ' + kb + ' KB');
+    } else {
+      setStatus('preview-status', 'Errore di rete — riprova');
+      alert('Errore invio. Controlla la connessione.\n(' + (err && err.message) + ')');
+    }
   });
 });
 
