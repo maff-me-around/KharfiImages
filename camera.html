@@ -380,8 +380,11 @@ function setStatus(id, msg) {
 }
 
 // ── FIREBASE URL ──────────────────────────────────────
+// Stesso URL messo nel wall: serve se qualcuno apre la pagina senza il QR
+var FIREBASE_URL = 'https://kharfiimages-default-rtdb.europe-west1.firebasedatabase.app';
+
 var params = new URLSearchParams(location.search);
-var dbUrl  = params.get('db');
+var dbUrl  = params.get('db') || FIREBASE_URL.replace(/\/$/,'') || null;
 
 if (!dbUrl) {
   showError('QR Code non valido.<br>Scansiona il QR sul grande schermo.');
